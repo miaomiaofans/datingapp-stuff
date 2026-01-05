@@ -1,0 +1,52 @@
+{
+	"bsonType": "object",
+	"required": ["nickname", "avatar"],
+	"permission": {
+		"read": true,
+		"create": true,
+		"update": true,
+		"delete": true
+	},
+	"properties": {
+		"openid": {
+			"bsonType": "string",
+			"title": "微信OpenID",
+			"description": "用户的微信唯一标识，不对外公开"
+		},
+		"_id": {
+			"description": "ID，系统自动生成"
+		},
+		"nickname": {
+			"bsonType": "string",
+			"title": "昵称",
+			"description": "用户昵称"
+		},
+		"avatar": {
+			"bsonType": "string",
+			"title": "头像地址",
+			"description": "用户头像URL"
+		},
+		"gender": {
+			"bsonType": "string",
+			"title": "性别",
+			"enum": ["男", "女"]
+		},
+		"age": {
+			"bsonType": "int",
+			"title": "年龄"
+		},
+		"height": {
+			"bsonType": "int",
+			"title": "身高(cm)"
+		},
+		"city": {
+			"bsonType": "string",
+			"title": "所在城市"
+		},
+		"bio": {
+			"bsonType": "string",
+			"title": "个人简介",
+			"description": "一句话介绍自己"
+		}
+	}
+}

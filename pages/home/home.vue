@@ -1,60 +1,60 @@
 <template>
-	<view class="main-no-color" style="background-color: #eaeaea;">
-		<nv :config="config"></nv>
+	<view class="main-no-color" style="background-color: #eaeaea; min-height: 100vh;">
+		
+		<!-- 简单的顶部标题栏 -->
+		<view style="height: 44px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; position: sticky; top: 0; z-index: 999;">
+			主页
+		</view>
+
 		<view class='content'>
+			<!-- 左边栏 -->
 			<view class='left'>
 				<block v-for="(item,index) in leftList" :key="index">
-					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx;">
+					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx; margin-bottom: 20rpx; overflow: hidden;">
 						<view class="image-container">
-							<image class='pic' :style='{height:item.CoverHeight}' :src='item.Cover'></image>
-							<view class="image-mask">会员可见</view>
+							<!-- 只显示图片，去掉了遮罩 -->
+							<image class='pic' mode="widthFix" :style='{height:item.CoverHeight}' :src='item.Cover'></image>
+							
 							<view class="image-font">
-								<van-row>
-									不是一般的在乎
+								<!-- 名字 -->
+								<van-row style="font-weight: bold; font-size: 14px;">
+									{{ item.name }}
 								</van-row>
-								<van-row>
-									北京 31岁 165cm
+								<!-- 城市 年龄 身高 -->
+								<van-row style="font-size: 12px; opacity: 0.9;">
+									{{ item.info }}
 								</van-row>
 							</view>
 						</view>
-						<view class="div-row" style="font-size: small;">
-							<view style="margin: 10rpx;">
-								我会以结婚为目的跟你谈恋爱，以你为起点,以幸福为终点，相符到老。
-							</view>
-						</view>
-						<br>
-						<view class="div-row" style="font-size: smaller;color: #808080;">
-							<view style="margin-left: 1rpx;">
-								期望一年结婚
+						
+						<!-- 个人简介 -->
+						<view class="div-row" style="padding: 10rpx; font-size: 12px; color: #666;">
+							<view>
+								{{ item.desc }}
 							</view>
 						</view>
 					</view>		
 				</block>
 			</view>
+			
+			<!-- 右边栏 -->
 			<view class='right'>
 				<block v-for="(item,index) in rightList" :key="index">
-					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx;">
+					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx; margin-bottom: 20rpx; overflow: hidden;">
 						<view class="image-container">
-							<image class='pic' :style='{height:item.CoverHeight}' :src='item.Cover'></image>
-							<view class="image-mask">会员可见</view>
+							<image class='pic' mode="widthFix" :style='{height:item.CoverHeight}' :src='item.Cover'></image>
 							<view class="image-font">
-								<van-row>
-									不是一般的在乎
+								<van-row style="font-weight: bold; font-size: 14px;">
+									{{ item.name }}
 								</van-row>
-								<van-row>
-									北京 31岁 165cm
+								<van-row style="font-size: 12px; opacity: 0.9;">
+									{{ item.info }}
 								</van-row>
 							</view>
 						</view>
-						<view class="div-row" style="font-size: small;">
-							<view style="margin: 10rpx;">
-								简单努力的北漂小女子，希望遇到和我一样的你。
-							</view>
-						</view>
-						<br>
-						<view class="div-row" style="font-size: smaller;color: #808080;">
-							<view style="margin-left: 1rpx;">
-								期望一年结婚
+						<view class="div-row" style="padding: 10rpx; font-size: 12px; color: #666;">
+							<view>
+								{{ item.desc }}
 							</view>
 						</view>
 					</view>			
@@ -63,73 +63,90 @@
 		</view>
 	</view>
 </template>
+
 <script>
-	import axios from "../../common/util/axios.js";
 	import '../../static/css/public/style.css';
+	
 	export default {
 		data() {
 			return {
-				config: {
-					title: '主页',
-					bgColor: '#ffffff',
-					color: '#000000',
-					hideback: true,
-					message: '',
-				},
-				noramalData: [{
-						"Cover": "http://dashus.oss-cn-shenzhen.aliyuncs.com/DefaultImage/Game/20190306144842/1001.png",
-						"CoverHeight": 467,
-						"CoverWidth": 350
-					},
-					{
-						"Cover": "http://dashus.oss-cn-shenzhen.aliyuncs.com/DefaultImage/Game/20190313090409/完美9.png",
-						"CoverHeight": 871,
-						"CoverWidth": 672
-					}
-				],
+				// 左右两栏的数据列表
 				leftList: [],
 				rightList: [],
-				leftHight: 0,
-				rightHight: 0,
-				avatarUrl:'https://img.yzcdn.cn/vant/cat.jpeg',
+				leftHeightTotal: 0,
+				rightHeightTotal: 0
 			}
-		},
-		methods: {
-
 		},
 		onLoad() {
-			var that = this;
-			var allData = that.noramalData;
-			//定义两个临时的变量来记录左右两栏的高度，避免频繁调用setData方法
-			var leftH = that.leftHight;
-			var rightH = that.rightHight;
-			var leftData = [];
-			var rightData = [];
-			for (let i = 0; i < allData.length; i++) {
-				var currentItemHeight = parseInt(Math.round(allData[i].CoverHeight * 345 / allData[i].CoverWidth));
-				allData[i].CoverHeight = currentItemHeight + "rpx"; //因为xml文件中直接引用的该值作为高度，所以添加对应单位
-				if (leftH == rightH || leftH < rightH) { //判断左右两侧当前的累计高度，来确定item应该放置在左边还是右边
-					leftData.push(allData[i]);
-					leftH += currentItemHeight;
-				} else {
-					rightData.push(allData[i]);
-					rightH += currentItemHeight;
-				}
+			this.getCloudData();
+		},
+		methods: {
+			getCloudData() {
+				uni.showLoading({ title: '加载中...' });
+				
+				uniCloud.callFunction({
+					name: 'get_home_list',
+					data: {},
+					success: (res) => {
+						console.log('云函数返回:', res);
+						if (res.result.code === 0) {
+							this.distributeData(res.result.data);
+						} else {
+							uni.showToast({ title: '加载失败', icon: 'none' });
+						}
+					},
+					fail: (err) => {
+						console.error('云函数调用失败:', err);
+						uni.showToast({ title: '网络错误', icon: 'none' });
+					},
+					complete: () => {
+						uni.hideLoading();
+					}
+				});
+			},
+			
+			distributeData(list) {
+				let left = [];
+				let right = [];
+				let lH = 0;
+				let rH = 0;
+				
+				list.forEach(item => {
+					let heightVal = parseInt(item.CoverHeight);
+					if (lH <= rH) {
+						left.push(item);
+						lH += heightVal;
+					} else {
+						right.push(item);
+						rH += heightVal;
+					}
+				});
+				this.leftList = left;
+				this.rightList = right;
 			}
-			//更新左右两栏的数据以及累计高度
-			this.leftHight = leftH
-			this.rightHight = rightH
-			this.leftList = leftData
-			this.rightList = rightData
-		},
-		created() {
-
-		},
-		mounted() {
-
 		}
 	}
 </script>
 
 <style>
+/* 这里可以微调一下样式，让它更清爽 */
+.image-container {
+    position: relative;
+    width: 100%;
+}
+.image-font {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    /* 加个渐变背景，防止文字看不清 */
+    background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+    color: #fff;
+    padding: 20rpx 10rpx;
+    box-sizing: border-box;
+}
+.pic {
+    width: 100%;
+    display: block;
+}
 </style>
