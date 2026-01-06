@@ -6,6 +6,17 @@ exports.main = async (event, context) => {
 	const userInfo = event;
 	const openid = userInfo.openid;
 	
+	if (userInfo.birthday) {
+		const birthDate = new Date(userInfo.birthday);
+		const today = new Date();
+		let age = today.getFullYear() - birthDate.getFullYear();
+		const m = today.getMonth() - birthDate.getMonth();
+		if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+			age--;
+		}
+		userInfo.age = age; // 自动写入 age 字段
+	}
+	
 	if (!openid) {
 		return { code: -1, msg: '缺少OpenID，无法更新' };
 	}

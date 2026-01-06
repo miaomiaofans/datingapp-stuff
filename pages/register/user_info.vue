@@ -3,7 +3,6 @@
 		<nv :config="config"></nv>
 		<van-divider hairline customStyle="width:90%;margin: 0 auto;margin-top:5%;" />
 		
-		<!-- 加载动画 -->
 		<view v-if="loading" style="text-align: center; padding: 50px;">
 			<van-loading type="spinner" color="#1989fa" />
 			<view style="color: #999; font-size: 12px; margin-top: 10px;">配置加载中...</view>
@@ -21,31 +20,25 @@
 					<input type="nickname" class="weui-input" placeholder="请输入昵称" v-model="userInfo.nickname" @change="onNicknameChange" />
 				</van-cell>
 				
-				<!-- 性别 -->
 				<van-cell @click="field_radio_cell('gender')" title="性别" size="large" is-link>
 					<view>{{ userInfo.gender || '请选择' }}</view>
 				</van-cell>
 				
-				<van-cell @click="field_radio_cell('birthday')" title="出生年月" size="large" is-link>
-					<view>{{ userInfo.birthday || '请选择' }}</view>
+				<!-- 重点修改：点击这里，直接控制 showDatePicker 变量 -->
+				<van-cell @click="showDatePicker = true" title="年龄" size="large" is-link>
+					<view>
+						{{ userInfo.birthday ? getAge(userInfo.birthday) + ' 岁' : '请选择出生日期' }}
+					</view>
 				</van-cell>
 				
-				<!-- 身高 -->
 				<van-cell @click="pick_cell('height')" title="身高" size="large" is-link>
 					<view>{{ userInfo.height ? userInfo.height + ' cm' : '请选择' }}</view>
 				</van-cell>
 				
-				<!-- 体重 -->
-				<van-cell @click="pick_cell('weight')" title="体重" size="large" is-link>
-					<view>{{ userInfo.weight ? userInfo.weight + ' kg' : '请选择' }}</view>
-				</van-cell>
-				
-				<!-- 学历 -->
 				<van-cell @click="field_radio_cell('education')" title="学历" size="large" is-link>
 					<view>{{ userInfo.education || '请选择' }}</view>
 				</van-cell>
 				
-				<!-- 年收入 (新增) -->
 				<van-cell @click="field_radio_cell('income')" title="年收入" size="large" is-link>
 					<view>{{ userInfo.income || '请选择' }}</view>
 				</van-cell>
@@ -63,9 +56,22 @@
 			</van-cell-group>
 		</form>
 
+		<!-- 原有的通用选择器 (用于性别、学历等) -->
 		<info-change ref="infoChange" :value_type="module.value_type" :title="module.title" :type="module.type"
 			:options="options" :placeholder="module.placeholder" @returnData="finish">
 		</info-change>
+		
+		<!-- 新增：专门的日期选择器弹窗 (直接使用 Vant 组件) -->
+		<van-popup :show="showDatePicker" position="bottom" @close="showDatePicker = false">
+			<van-datetime-picker
+				type="date"
+				:value="currentDate"
+				:min-date="minDate"
+				:max-date="maxDate"
+				@confirm="onConfirmDate"
+				@cancel="showDatePicker = false"
+			/>
+		</van-popup>
 	</view>
 </template>
 
@@ -73,13 +79,17 @@
 	import infoChange from "@/components/info-change/info-change.vue";
 	import '../../static/css/public/style.css';
 	
-	const db = uniCloud.database(); // 引入数据库引用
-	
 	export default {
 		components: { infoChange },
 		data() {
 			return {
-				loading: true, // 加载状态
+				loading: true,
+				// 日期选择器控制变量
+				showDatePicker: false,
+				currentDate: new Date('2000-01-01').getTime(),
+				minDate: new Date('1970-01-01').getTime(),
+				maxDate: new Date().getTime(),
+				
 				config: {
 					title: '个人信息',
 					bgColor: 'linear-gradient(90deg, RGB(122, 120, 255), RGB(103, 220, 225))',
@@ -91,77 +101,82 @@
 				
 				userInfo: {
 					openid: '', avatar: '', nickname: '', gender: '', birthday: '',
-					height: '', weight: '', city: '', education: '', income: '', bio: ''
+					height: '', city: '', education: '', income: '', bio: ''
 				},
-				
-				// 这里的 optData 不再写死，而是等待从云端填充
-				optData: {
-					gender: [],
-					education: [],
-					income: [],
-					height: [],
-					weight: []
-				}
+				optData: { gender: [], education: [], income: [], height: [] }
 			}
 		},
 		onLoad() {
-			// 1. 同时执行：拉取配置 + 读取本地缓存用户
 			this.loadSysConfig();
-			
 			const cachedUser = uni.getStorageSync('userInfo');
 			if (cachedUser) {
 				this.userInfo = { ...this.userInfo, ...cachedUser };
+				// 如果有生日，设置当前选中日期
+				if (this.userInfo.birthday) {
+					this.currentDate = new Date(this.userInfo.birthday).getTime();
+				}
 			}
 		},
 		methods: {
-			// --- 核心升级：从云端拉取配置 ---
+			getAge(birthdayStr) {
+				if (!birthdayStr) return '';
+				const birthDate = new Date(birthdayStr);
+				const today = new Date();
+				let age = today.getFullYear() - birthDate.getFullYear();
+				const m = today.getMonth() - birthDate.getMonth();
+				if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+					age--;
+				}
+				return age >= 0 ? age : 0;
+			},
+			
+			// 确认日期选择
+			onConfirmDate(event) {
+				const timestamp = event.detail;
+				const d = new Date(timestamp);
+				// 格式化为 YYYY-MM-DD
+				const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+				
+				this.userInfo.birthday = dateStr;
+				this.showDatePicker = false;
+			},
+
 			async loadSysConfig() {
 				try {
-					// 直接查询 sys_config 表里的 user_options 记录
-					// 注意：这里用 JQL (clientDB) 直接查，需要确保 sys_config 表权限是可读的
-					// 如果嫌麻烦，也可以写个云函数查，但 JQL 更简单
-					const res = await db.collection('sys_config').doc('user_options').get();
-					
-					if (res.result.data.length > 0) {
-						const config = res.result.data[0];
-						
-						// 填充下拉选项
-						// 注意：我们的组件需要 {label, value} 格式，所以要做个 map 转换
-						this.optData.gender = config.gender.map(item => ({label: item, value: item}));
-						this.optData.education = config.education.map(item => ({label: item, value: item}));
-						this.optData.income = config.income.map(item => ({label: item, value: item}));
-						
-						// 动态生成身高体重
-						for (let i = config.height_range.min; i <= config.height_range.max; i++) {
-							this.optData.height.push(i);
-						}
-						for (let i = config.weight_range.min; i <= config.weight_range.max; i++) {
-							this.optData.weight.push(i);
-						}
-						
-						console.log('配置加载成功:', this.optData);
+					const res = await uniCloud.callFunction({ name: 'get_sys_config' });
+					let config = {};
+					if (res.result.code === 0 && res.result.data) {
+						config = res.result.data;
+					}
+					const genderList = config.gender || ['男', '女'];
+					const eduList = config.education || ['本科', '硕士'];
+					const incomeList = config.income || ['10w+', '20w+'];
+					this.optData.gender = genderList.map(item => ({label: item, value: item}));
+					this.optData.education = eduList.map(item => ({label: item, value: item}));
+					this.optData.income = incomeList.map(item => ({label: item, value: item}));
+					const hMin = (config.height_range && config.height_range.min) || 150;
+					const hMax = (config.height_range && config.height_range.max) || 200;
+					this.optData.height = [];
+					for (let i = hMin; i <= hMax; i++) {
+						this.optData.height.push(i);
 					}
 				} catch (e) {
-					console.error('配置加载失败，使用兜底数据', e);
-					// 兜底数据（防止断网时空白）
-					this.optData.gender = [{label:'男', value:'男'}, {label:'女', value:'女'}];
+					console.error(e);
 				} finally {
-					this.loading = false; // 关闭加载动画
+					this.loading = false;
 				}
 			},
 			
-			onChooseAvatar(e) {
-				this.userInfo.avatar = e.detail.avatarUrl;
-			},
-			onNicknameChange(e) {
-				this.userInfo.nickname = e.detail.value;
-			},
+			onChooseAvatar(e) { this.userInfo.avatar = e.detail.avatarUrl; },
+			onNicknameChange(e) { this.userInfo.nickname = e.detail.value; },
 			
 			field_radio_cell(type) {
+				// 过滤掉 birthday，因为我们单独处理了
+				if (type === 'birthday') return; 
+				
 				let title = '';
 				let typeMode = 'radio'; 
 				this.options = [];
-				
 				switch(type) {
 					case 'gender': title = '性别'; this.options = this.optData.gender; break;
 					case 'education': title = '学历'; this.options = this.optData.education; break;
@@ -172,9 +187,7 @@
 					case 'bio': 
 						title = '个人简介'; typeMode = 'textarea'; 
 						this.module.placeholder = '简单介绍一下自己...'; break;
-					case 'birthday': title = '出生年月'; typeMode = 'date'; break;
 				}
-				
 				this.module.title = title;
 				this.module.type = typeMode;
 				this.module.value_type = type;
@@ -189,8 +202,6 @@
 				this.module.type = 'picker';
 				if (type === 'height') {
 					this.module.title = '身高(cm)'; this.options = this.optData.height;
-				} else if (type === 'weight') {
-					this.module.title = '体重(kg)'; this.options = this.optData.weight;
 				}
 				this.$refs['infoChange'].showPop();
 			},
@@ -198,12 +209,7 @@
 			finish(data) {
 				const key = data.type;
 				let val = data.value;
-				if (key === 'height' || key === 'weight') {
-					val = val.value;
-				} else if (key === 'birthday') {
-					let d = new Date(val);
-					val = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
-				}
+				if (key === 'height') val = val.value;
 				this.userInfo[key] = val;
 			},
 			
@@ -217,13 +223,12 @@
 						});
 						this.userInfo.avatar = uploadRes.fileID;
 					}
-					
 					const res = await uniCloud.callFunction({
 						name: 'update_user_info',
 						data: this.userInfo
 					});
-					
 					if (res.result.code === 0) {
+						this.userInfo.age = this.getAge(this.userInfo.birthday);
 						uni.setStorageSync('userInfo', this.userInfo);
 						uni.showToast({ title: '保存成功', icon: 'success' });
 						setTimeout(() => { uni.navigateBack(); }, 1500);
