@@ -1,0 +1,7 @@
+{
+  "name": "update_user_info",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}

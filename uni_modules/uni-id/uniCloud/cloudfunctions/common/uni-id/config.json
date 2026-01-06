@@ -1,0 +1,14 @@
+{
+  "passwordSecret": "9s8d7f6g5h4j3k2l", 
+  "tokenSecret": "1a2b3c4d5e6f7g8h", 
+  "tokenExpiresIn": 7200,
+  "tokenExpiresThreshold": 600,
+  "mp-weixin": {
+    "oauth": {
+      "weixin": {
+        "appid": "wxe219235a22c86c04",
+        "appsecret": "e8e0737e8618b8afd7d3dd1022bb1218"
+      }
+    }
+  }
+}

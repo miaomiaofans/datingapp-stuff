@@ -1,0 +1,7 @@
+{
+  "name": "get_sys_config",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}

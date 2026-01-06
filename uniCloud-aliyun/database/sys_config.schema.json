@@ -1,0 +1,11 @@
+{
+	"bsonType": "object",
+	"required": [],
+	"permission": {
+		"read": true,    // 允许所有人读
+		"create": false, // 禁止前端创建
+		"update": false, // 禁止前端修改
+		"delete": false  // 禁止前端删除
+	},
+	"properties": {}
+}

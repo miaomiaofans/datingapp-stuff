@@ -22,11 +22,12 @@
 </template>
 <script>
 	import Toast from '../../wxcomponents/vant/dist/toast/toast.js'
-	import axios from "../../common/util/axios.js";
+	// import axios from "../../common/util/axios.js"; // 删掉这个，不需要了
 	import '../../static/css/public/style.css';
 	import '../../static/css/icon/iconfont.css';
+	
 	export default{
-		name:'login-popup',//登录组件
+		name:'login-popup',
 		data(){
 			return{
 				show:false,
@@ -36,7 +37,7 @@
 		},
 		methods:{
 			onChange(event) {
-			    this.checked=event.detail;
+			    this.checked = event.detail;
 			},
 			popup_show(){
 				this.show = true;
@@ -44,97 +45,90 @@
 			closeEmpowerPopup(){
 				this.show = false;
 			},
-			//获取用户信息
+			
+			// 点击“微信快速登录”按钮触发
 			getUserProfile() {
 				if(!this.checked){
 					Toast("请先阅读并同意协议");
 					return false;
 				}
+				
 				let that = this;
+				
+				// 1. 获取用户信息 (头像、昵称)
+				// 注意：微信基础库 2.27.1 版本后，getUserProfile 不再返回真实头像昵称，只能拿到灰头像和“微信用户”。
+				// 但为了兼容旧流程，我们先保留这个调用，后面我会教你最新的“头像昵称填写”方案。
 				wx.getUserProfile({
-					desc: "Wexin",
+					desc: "完善用户资料",
 					success: function(res) {
-						//用户信息
-						const userInfo = res.userInfo;
-						//console.log(userInfo)
-						//性别 0:未知 1：男 2：女
-						const {
-							nickName,
-							avatarUrl,
-							gender,
-							province,
-							city,
-							country
-						} = userInfo;
-						that.wx_login(userInfo);
+						console.log('获取到的微信信息:', res.userInfo);
+						that.doUniCloudLogin(res.userInfo);
 					},
 					fail: (res) => {
 						Toast("需要授权,才能完成注册/登录");
 					}
 				})
-			
 			},
-			//wx登录，用于获取用户登录凭证，使用 code 换取 openid、unionid、session_key 等信息
-			wx_login(userInfo) {
+			
+			// 2. 执行云端登录
+			doUniCloudLogin(wxUserProfile) {
 				let that = this;
-				let nickName = userInfo.nickName;
-				let avatarUrl = userInfo.avatarUrl;
-				let gender = userInfo.gender;
-				//wx 登录
-				wx.login({
-					success(res) {
-						if (res.code) {
-							//发起网络请求
-							let code = res.code;
-							that.$axios({
-								methods: 'get',
-								url: '/user/login',
-								params: {
-									code: code,
-									nickName: nickName,
-									avatarUrl: avatarUrl,
-									gender: gender
-								}
-							}).then(res => {
-								let value = res.data;
-								if (value.state == 'ok') {
-									let user = value.data.user;
-									//第一次注册的用户需要去完善自己的信息。
-									if (value.data.first === 1) {
-										//是否需要openid?
-										wx.navigateTo({
-											url: '../register/user_info?type=add&nickName=' + nickName +
-												'&avatarUrl=' + avatarUrl + "&gender=" + gender +
-												"&title=请完善个人信息&id="+user.id
-										})
-									} else {
-										let data={
-											openId:user.openid,
-											login_flag:true,
-											nickName:user.nick_name,
-											avatarUrl: user.head
-										}
-										that.$emit("change_login_state",data);
-										that.$emit("get_info",user);
-										uni.setStorageSync('userInfo', user);
-										
-									}
-									//将jwt放入缓存中
-									wx.setStorage({
-										key: 'jwt',
-										data: value.data.jwt
+				
+				uni.showLoading({ title: '登录中...' });
+				
+				// 获取 code
+				uni.login({
+					provider: 'weixin',
+					success: (loginRes) => {
+						console.log('拿到的 code:', loginRes.code);
+						
+						// 调用云函数
+						uniCloud.callFunction({
+							name: 'user_login',
+							data: {
+								code: loginRes.code,
+								userProfile: wxUserProfile
+							},
+							success: (res) => {
+								console.log('云端登录返回:', res);
+								uni.hideLoading();
+								
+								if (res.result.code === 0) {
+									const userInfo = res.result.userInfo;
+									
+									// 登录成功！
+									// 1. 保存到本地缓存
+									uni.setStorageSync('userInfo', userInfo);
+									uni.setStorageSync('uni_id_token', res.result.token);
+									
+									// 2. 通知父组件 (mine.vue) 更新界面
+									that.$emit("change_login_state", {
+										login_flag: true,
+										nickName: userInfo.nickname || '微信用户',
+										avatarUrl: userInfo.avatar || 'https://picsum.photos/200'
 									});
+									that.$emit("get_info", userInfo);
+									
+									// 3. 关闭弹窗
 									that.closeEmpowerPopup();
+									Toast.success('登录成功');
+									
 								} else {
-									//code 过期时的处理
-									//重新获取或弹窗让重新点击授权
+									Toast.fail(res.result.msg || '登录失败');
 								}
-							}).catch(err => {
-								console.log(err)
-							})
-						}
+							},
+							fail: (err) => {
+								uni.hideLoading();
+								console.error('云函数报错:', err);
+								Toast.fail('网络错误');
+							}
+						});
 					},
-				})
+					fail: (err) => {
+						uni.hideLoading();
+						Toast.fail('无法获取登录凭证');
+					}
+				});
 			}
 		}
 	}
