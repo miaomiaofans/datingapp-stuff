@@ -24,7 +24,6 @@
 					<view>{{ userInfo.gender || '请选择' }}</view>
 				</van-cell>
 				
-				<!-- 重点修改：点击这里，直接控制 showDatePicker 变量 -->
 				<van-cell @click="showDatePicker = true" title="年龄" size="large" is-link>
 					<view>
 						{{ userInfo.birthday ? getAge(userInfo.birthday) + ' 岁' : '请选择出生日期' }}
@@ -43,7 +42,7 @@
 					<view>{{ userInfo.income || '请选择' }}</view>
 				</van-cell>
 				
-				<van-cell @click="field_radio_cell('city')" title="所在城市" size="large" is-link>
+				<van-cell @click="showAreaPicker = true" title="所在城市" size="large" is-link>
 					<view>{{ userInfo.city || '请选择' }}</view>
 				</van-cell>
 				
@@ -56,21 +55,16 @@
 			</van-cell-group>
 		</form>
 
-		<!-- 原有的通用选择器 (用于性别、学历等) -->
 		<info-change ref="infoChange" :value_type="module.value_type" :title="module.title" :type="module.type"
 			:options="options" :placeholder="module.placeholder" @returnData="finish">
 		</info-change>
 		
-		<!-- 新增：专门的日期选择器弹窗 (直接使用 Vant 组件) -->
 		<van-popup :show="showDatePicker" position="bottom" @close="showDatePicker = false">
-			<van-datetime-picker
-				type="date"
-				:value="currentDate"
-				:min-date="minDate"
-				:max-date="maxDate"
-				@confirm="onConfirmDate"
-				@cancel="showDatePicker = false"
-			/>
+			<van-datetime-picker type="date" :value="currentDate" :min-date="minDate" :max-date="maxDate" @confirm="onConfirmDate" @cancel="showDatePicker = false" />
+		</van-popup>
+		
+		<van-popup :show="showAreaPicker" position="bottom" @close="showAreaPicker = false">
+			<van-area :area-list="areaList" :columns-num="2" title="选择城市" @confirm="onConfirmArea" @cancel="showAreaPicker = false" />
 		</van-popup>
 	</view>
 </template>
@@ -78,14 +72,17 @@
 <script>
 	import infoChange from "@/components/info-change/info-change.vue";
 	import '../../static/css/public/style.css';
+	import { areaList } from '../../common/area-data.js';
 	
 	export default {
 		components: { infoChange },
 		data() {
 			return {
 				loading: true,
-				// 日期选择器控制变量
 				showDatePicker: false,
+				showAreaPicker: false,
+				areaList: areaList,
+				
 				currentDate: new Date('2000-01-01').getTime(),
 				minDate: new Date('1970-01-01').getTime(),
 				maxDate: new Date().getTime(),
@@ -111,7 +108,6 @@
 			const cachedUser = uni.getStorageSync('userInfo');
 			if (cachedUser) {
 				this.userInfo = { ...this.userInfo, ...cachedUser };
-				// 如果有生日，设置当前选中日期
 				if (this.userInfo.birthday) {
 					this.currentDate = new Date(this.userInfo.birthday).getTime();
 				}
@@ -130,15 +126,18 @@
 				return age >= 0 ? age : 0;
 			},
 			
-			// 确认日期选择
 			onConfirmDate(event) {
 				const timestamp = event.detail;
 				const d = new Date(timestamp);
-				// 格式化为 YYYY-MM-DD
 				const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-				
 				this.userInfo.birthday = dateStr;
 				this.showDatePicker = false;
+			},
+			
+			onConfirmArea(event) {
+				const values = event.detail.values;
+				this.userInfo.city = `${values[0].name}-${values[1].name}`;
+				this.showAreaPicker = false;
 			},
 
 			async loadSysConfig() {
@@ -171,8 +170,7 @@
 			onNicknameChange(e) { this.userInfo.nickname = e.detail.value; },
 			
 			field_radio_cell(type) {
-				// 过滤掉 birthday，因为我们单独处理了
-				if (type === 'birthday') return; 
+				if (type === 'birthday' || type === 'city') return; 
 				
 				let title = '';
 				let typeMode = 'radio'; 
@@ -181,9 +179,6 @@
 					case 'gender': title = '性别'; this.options = this.optData.gender; break;
 					case 'education': title = '学历'; this.options = this.optData.education; break;
 					case 'income': title = '年收入'; this.options = this.optData.income; break;
-					case 'city': 
-						title = '所在城市'; typeMode = 'textarea'; 
-						this.module.placeholder = '请输入所在城市'; break;
 					case 'bio': 
 						title = '个人简介'; typeMode = 'textarea'; 
 						this.module.placeholder = '简单介绍一下自己...'; break;
@@ -230,8 +225,12 @@
 					if (res.result.code === 0) {
 						this.userInfo.age = this.getAge(this.userInfo.birthday);
 						uni.setStorageSync('userInfo', this.userInfo);
+						
+						// --- 关键修改：手动标记刷新，然后返回 ---
 						uni.showToast({ title: '保存成功', icon: 'success' });
-						setTimeout(() => { uni.navigateBack(); }, 1500);
+						setTimeout(() => { 
+							uni.navigateBack(); 
+						}, 1500);
 					} else {
 						uni.showToast({ title: '保存失败', icon: 'none' });
 					}
