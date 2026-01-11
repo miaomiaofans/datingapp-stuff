@@ -1,29 +1,36 @@
 <template>
 	<view class="main-no-color">
 		<nv :config="config"></nv>
-		<van-toast id="van-toast" />
-		<view class="album-div">
-			<van-empty v-show="!show" class="custom-image" image="https://img01.yzcdn.cn/vant/custom-empty-image.png"
-				description="空空如也,也是一种态度">
-				<van-button round type="danger" class="bottom-button" @click='openUploader'>选择照片</van-button>
-			</van-empty>
-			<view v-show="show">
-				<uni-file-picker ref="picker" v-model="images" file-mediatype="image" mode="grid" file-extname="png,jpg"
-					:limit="9" :auto-upload="false" @fail="fail" @select="select" @delete="del">
-				</uni-file-picker>
-				<view style="margin-top: 10%;">
-					<button type="warn" @click="upload">确认上传</button>
-				</view>
+		<view style="padding: 20px;">
+			<view style="margin-bottom: 20px; color: #666; font-size: 14px;">
+				请上传您的生活照（最多9张）
+			</view>
+			
+			<!-- 核心组件：uni-file-picker -->
+			<!-- v-model="fileList" 绑定显示的文件 -->
+			<!-- auto-upload="false" 关闭默认上传，我们要手动控制 -->
+			<uni-file-picker 
+				ref="files" 
+				v-model="fileList" 
+				file-mediatype="image" 
+				mode="grid" 
+				file-extname="png,jpg,jpeg"
+				:limit="9" 
+				:auto-upload="false"
+				@select="select" 
+				@delete="del"
+			/>
+			
+			<view style="margin-top: 40px;">
+				<button type="warn" @click="save" :disabled="uploading" :loading="uploading">保存相册</button>
 			</view>
 		</view>
 	</view>
 </template>
+
 <script>
-	import Toast from '../../wxcomponents/vant/dist/toast/toast.js'
-	import axios from "../../common/util/axios.js";
-	import config from "../../common/config.js";
 	import '../../static/css/public/style.css';
-	import '../../static/css/album/album.css';
+	
 	export default {
 		data() {
 			return {
@@ -34,111 +41,181 @@
 					hideback: false,
 				},
 				openid: '',
-				images: [],
-				fileList: [],
-				show: false,
+				fileList: [], // 用于组件显示 [{url: '...', name: '...'}, ...]
+				cloudUrls: [], // 最终要存到数据库的纯链接数组 ['http...', 'http...']
+				uploading: false
+			}
+		},
+		onLoad() {
+			// 从本地缓存拿 openid，比参数传更稳
+			const userInfo = uni.getStorageSync('userInfo');
+			if (userInfo) {
+				this.openid = userInfo.openid;
+				this.loadPhotos();
+			} else {
+				uni.showToast({ title: '未登录', icon: 'none' });
 			}
 		},
 		methods: {
-			//上传相片按钮事件，
-			openUploader() {
-				this.$refs['picker'].choose();
-				this.show = true;
-			},
-			// 获取上传状态
-			select(e) {
-				//将文件加入上传list
-				for (let i = 0; i < e.tempFiles.length; i++) {
-					let parameter = e.tempFiles[i].file;
-					let file = {
-						cloudPath: parameter.cloudPath,
-						fileType: parameter.fileType,
-						name: parameter.name,
-						filePath: parameter.path,
+			// 1. 从云端拉取已上传的照片
+			async loadPhotos() {
+				uni.showLoading({ title: '加载中...' });
+				try {
+					const res = await uniCloud.callFunction({
+						name: 'get_user_photos',
+						data: { openid: this.openid }
+					});
+					
+					if (res.result.code === 0) {
+						// 拿到纯链接数组 ['http://...', 'http://...']
+						this.cloudUrls = res.result.data;
+						
+						// 转换成 file-picker 需要的格式 [{url: '...', name: 'pic'}]
+						this.fileList = this.cloudUrls.map((url, index) => ({
+							"name": "photo" + index,
+							"extname": "jpg",
+							"url": url
+						}));
 					}
-					this.fileList.push(file);
+				} catch (e) {
+					console.error(e);
+				} finally {
+					uni.hideLoading();
 				}
 			},
+			
+			// 2. 选择图片触发
+			select(e) {
+				console.log('选择图片:', e);
+				// 手动将新选的图片加入 fileList
+				// e.tempFiles 是本次选择的图片数组
+				// 这里的关键是：uni-file-picker 内部其实已经维护了一份列表
+                // 如果我们绑定了 v-model，理论上它会更新
+                
+                // 但为了保险，我们直接用组件传出来的最新列表（如果有的话），或者手动追加
+                // 注意：e.tempFiles 包含的是标准格式 {path: '...', ...}
+                
+                // 这里的坑在于：不同版本的 uni-ui 返回的 e 结构不一样
+                // 有时候 e 就是最新的完整列表，有时候只是本次新增的
+                
+                // 让我们尝试一种最稳妥的写法：
+                // 不依赖 v-model 的自动更新，而是相信组件内部的 value
+                // 但我们在 save 的时候，不要读 this.fileList，而是直接读组件实例的数据？不，那样太黑客了。
+                
+                // 正确做法：手动追加
+                e.tempFiles.forEach(file => {
+                    this.fileList.push({
+                        ...file,
+                        // 确保有 url 字段，方便后面统一处理
+                        url: file.path || file.url
+                    });
+                });
+                
+                console.log('手动更新后的 fileList:', this.fileList);
+			},
+			
+			// 3. 删除图片触发
 			del(e) {
-				this.fileList = this.fileList.filter(item => {
-					return !item == e.tempFile.cloudPath
-				})
+				console.log('删除图片:', e);
+				// 组件会自动从 fileList 删掉，我们不用手动操作 fileList
 			},
-			fail(e) {
-				console.log(e);
-			},
-			//确认上传
-			upload() {
-				if (this.fileList.length < 2) {
-					Toast('请上传不少于2张照片');
-					return false;
-				}
-				let toast = Toast.loading({
-					duration: 0, // 持续展示 toast
-					message: '上传中...',
-					forbidClick: true,
-				});
-				//云空间上传
-				//this.could_upload();
-				//服务器上传
-				this.self_upload();
-
-			},
-			//服务器上传
-			//微信小程序只能单文件上传，目瞪口呆
-			self_upload() {
-				let openid = this.openid;
-				let files = this.fileList;
-				let requestArr = [];
-				for (let i = 0; i < files.length; i++) {
-					requestArr.push(new Promise((resolve,reject)=>{
-						wx.uploadFile({
-						      url: config.url + '/user/photo',
-						      filePath: files[i].filePath,
-						      name: 'file',
-						      formData: {
-						        'openid':openid
-						      },
-							  header: {
-							  	"content-type": "multipart/form-data",
-							  },
-						      success:(res)=>{
-								resolve(res);
-						        //do something
-						      },
-							  fail: (error) => {
-							  	reject(error);
-							  }
-						})
-					}));
-				}
-				Promise.all(requestArr).then((res)=>{
-					Toast.success("上传成功");
-				}).catch((error)=>{
-					Toast.fail("上传失败");
-					console.log(error);
-				});
-				//清空请求队列；
-				requestArr=[];
-			},
-			//上传至云空间
-			could_upload() {
-				this.fileList.forEach(e => {
-					uniCloud.uploadFile({
-						cloudPath: e.cloudPath,
-						filePath: e.filePath,
-						success: (e) => {
-							
-							console.log(e);
+			
+			// 4. 点击保存
+			async save() {
+				this.uploading = true;
+				uni.showLoading({ title: '处理中...' });
+				
+				try {
+                    // --- 调试：再次确认 fileList ---
+					console.log('保存时 fileList 长度:', this.fileList.length);
+                    console.log('保存时 fileList 内容:', JSON.stringify(this.fileList)); 
+                    
+                    // 如果长度为 0，说明数据没绑上，我们尝试从组件引用的 value 拿一下试试（死马当活马医）
+                    if (this.fileList.length === 0) {
+                        console.warn('fileList 为空，尝试读取组件内部数据...');
+                        // 有时候组件内部属性叫 files 或者 fileList
+                        if (this.$refs.files && this.$refs.files.files) {
+                             this.fileList = this.$refs.files.files;
+                             console.log('从组件内部抢救回来的数据:', this.fileList);
+                        }
+                    }
+					
+					let finalUrls = [];
+					
+					for (let i = 0; i < this.fileList.length; i++) {
+                        let file = this.fileList[i];
+						console.log(`正在处理第 ${i+1} 张图:`, file); 
+						
+						// 1. 判断是不是云端链接 (老图)
+						// 这里的判断逻辑要宽松一点
+						const url = file.url || file.path;
+						
+						// 如果 url 包含 http 且不包含 tmp/blob，或者是 cloud:// 开头
+						if (url && (url.indexOf('http') === 0 || url.indexOf('cloud') === 0) && url.indexOf('tmp') === -1 && url.indexOf('blob') === -1) {
+							console.log('>> 识别为老图:', url);
+							finalUrls.push(url);
+							continue;
 						}
-					})
-				})
-			},
-		},
-		onLoad(option) {
-			this.openid = option.openid;
+						
+						// 2. 识别为新图
+						let filePath = file.url || file.path;
+						if (!filePath) {
+							// 有时候 uni-file-picker 返回的对象，路径在 file.file.path 里... 真是够乱的
+							if (file.file && file.file.path) {
+								filePath = file.file.path;
+							}
+						}
+						
+						if (!filePath) {
+							console.error('>> 跳过：无法获取文件路径', file);
+							continue;
+						}
+						
+						console.log('>> 准备上传新图:', filePath);
+						
+						const uploadRes = await uniCloud.uploadFile({
+							filePath: filePath,
+							cloudPath: `album/${Date.now()}_${Math.random().toString(36).slice(-6)}.jpg`
+						});
+						
+						console.log('>> 上传成功:', uploadRes.fileID);
+						finalUrls.push(uploadRes.fileID);
+					}
+					
+                    // ... 后面的更新数据库逻辑不变 ...
+                    console.log('最终提交数组:', finalUrls);
+                    
+					const updateRes = await uniCloud.callFunction({
+						name: 'update_user_photos',
+						data: {
+							openid: this.openid,
+							photos: finalUrls
+						}
+					});
+                    
+                    if (updateRes.result.code === 0) {
+						uni.showToast({ title: '保存成功', icon: 'success' });
+						this.cloudUrls = finalUrls; // 更新本地缓存
+						setTimeout(() => { uni.navigateBack(); }, 1500);
+					} else {
+						uni.showToast({ title: '保存失败', icon: 'none' });
+					}
+
+				} catch (e) {
+					console.error('保存出错:', e);
+                    uni.showToast({ title: '出错: ' + e.message, icon: 'none' });
+				} finally {
+					this.uploading = false;
+					uni.hideLoading();
+				}
+			}
 		}
 	}
 </script>
+
 <style>
+/* 覆盖一下默认样式 */
+.uni-file-picker {
+	padding: 10px;
+}
 </style>

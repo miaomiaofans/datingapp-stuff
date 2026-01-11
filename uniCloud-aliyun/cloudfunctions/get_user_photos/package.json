@@ -1,0 +1,7 @@
+{
+  "name": "get_user_photos",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}
