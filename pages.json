@@ -33,14 +33,6 @@
 			}
 		},
 		{
-			"path": "pages/register/user_info",
-			"style": {
-				"navigationBarTitleText": "个人信息",
-				"navigationBarTextStyle": "white",
-				"navigationStyle": "custom"
-			}
-		},
-		{
 			"path":"pages/mine/headerPortrait",
 			"style":{
 				"navigationBarTitleText": "头像",
@@ -79,14 +71,29 @@
 				"navigationBarTextStyle": "white",
 				"navigationStyle": "custom"
 			}
-		},
+		}
+	],
+	"subPackages": [
 		{
-			"path":"pages/register/country_chose",
-			"style":{
-				"navigationBarTitleText": "国家选择",
-				"navigationBarTextStyle": "white",
-				"navigationStyle": "custom"
-			}
+			"root": "pages_user", // 分包根目录
+			"pages": [
+				{
+					"path": "register/user_info", // 这里的路径是相对于 root 的
+					"style": {
+						"navigationBarTitleText": "个人信息",
+						"navigationBarTextStyle": "white",
+						"navigationStyle": "custom"
+					}
+				},
+				{
+					"path": "register/country_chose",
+					"style": {
+						"navigationBarTitleText": "国家选择",
+						"navigationBarTextStyle": "white",
+						"navigationStyle": "custom"
+					}
+				}
+			]
 		}
 	],
 	"globalStyle": {
