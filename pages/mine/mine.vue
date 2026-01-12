@@ -114,9 +114,9 @@
 			
 			mine_info(){
 				if(this.login_flag){
-					// 直接跳转，不需要传参，user_info 页面会自己从缓存读
-					wx.navigateTo({
-						url: '../register/user_info'
+					// 修复：跳转到分包的具体路径
+					uni.navigateTo({
+						url: '/pages_user/register/user_info'
 					})
 				}else{
 					this.hint();
@@ -124,8 +124,8 @@
 			},
 			album(){
 				if(this.login_flag){
-					wx.navigateTo({
-						url: 'album'
+					uni.navigateTo({
+						url: '/pages/mine/album'
 					})
 				}else{
 					this.hint();

@@ -20,8 +20,9 @@
 						<form @submit="textareaSubmit">
 						<!--textarea需要单独显示用户信息-->
 							<view v-if="!textarea_show" @click="textarea_focus"
-								style="color:#808080;width: 90%;margin: 0 auto;margin-top: 10rpx;">
-								{{placeholder}}
+								style="color:#808080;width: 90%;margin: 0 auto;margin-top: 10rpx; min-height: 100rpx;">
+								<text style="color: #333;" v-if="value">{{value}}</text>
+								<text style="color: #999;" v-else>{{placeholder}}</text>
 							</view>
 							<textarea name="textarea" v-if="textarea_show" :focus="focus"
 								style="margin: 0 auto;width: 90%;margin-top: 10rpx;" :value="value" :placeholder="placeholder"
@@ -74,7 +75,7 @@
 	export default {
 		name: 'info-change',
 		props: [
-			'type', 'title', 'options', 'value_type'
+			'type', 'title', 'options', 'value_type', 'placeholder'
 		],
 		data() {
 			return {
@@ -85,7 +86,7 @@
 				height: '10',
 				defaultIndex: '0',
 				areaList: '',
-				placeholder: '',
+				// placeholder: '', // 删除 data 中的 placeholder，改用 props 接收
 				textarea_show: false,
 				focus: false,
 			}
