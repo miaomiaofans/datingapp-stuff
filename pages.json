@@ -9,6 +9,14 @@
 			}
 		},
 		{
+			"path": "pages/home/detail",
+			"style": {
+				"navigationBarTitleText": "用户详情",
+				"navigationBarTextStyle": "white",
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/message/message",
 			"style": {
 				"navigationBarTitleText": "消息",

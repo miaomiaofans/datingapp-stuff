@@ -11,7 +11,7 @@
 			<view class='left'>
 				<block v-for="(item,index) in leftList" :key="index">
 					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx; margin-bottom: 20rpx; overflow: hidden;">
-						<view class="image-container">
+						<view class="image-container" @click="goDetail(item._id)">
 							<!-- 只显示图片，去掉了遮罩 -->
 							<image class='pic' mode="widthFix" :style='{height:item.CoverHeight}' :src='item.Cover'></image>
 							
@@ -41,7 +41,7 @@
 			<view class='right'>
 				<block v-for="(item,index) in rightList" :key="index">
 					<view style="height: auto;background-color: #FFFFFF;border-radius: 10rpx; margin-bottom: 20rpx; overflow: hidden;">
-						<view class="image-container">
+						<view class="image-container" @click="goDetail(item._id)">
 							<image class='pic' mode="widthFix" :style='{height:item.CoverHeight}' :src='item.Cover'></image>
 							<view class="image-font">
 								<van-row style="font-weight: bold; font-size: 14px;">
@@ -81,6 +81,12 @@
 			this.getCloudData();
 		},
 		methods: {
+			goDetail(id) {
+				if (!id) return;
+				uni.navigateTo({
+					url: '/pages/home/detail?id=' + id
+				});
+			},
 			getCloudData() {
 				uni.showLoading({ title: '加载中...' });
 				
