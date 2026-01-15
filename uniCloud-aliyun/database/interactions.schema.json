@@ -1,0 +1,21 @@
+{
+	"bsonType": "object",
+	"required": ["from_uid", "to_uid", "type"],
+	"permission": {
+		"read": false,
+		"create": "auth.uid != null",
+		"update": false,
+		"delete": false
+	},
+	"properties": {
+		"_id": { "description": "ID，系统自动生成" },
+		"from_uid": { "bsonType": "string", "description": "操作人ID" },
+		"to_uid": { "bsonType": "string", "description": "被操作人ID" },
+		"type": { "bsonType": "string", "enum": ["like", "dislike", "super_like"], "description": "类型：like喜欢, dislike不喜欢, super_like超级喜欢" },
+		"create_date": { "bsonType": "timestamp", "description": "操作时间" }
+	},
+	"indexes": [
+		{ "keys": { "from_uid": 1, "to_uid": 1 }, "unique": true }
+	]
+}
+

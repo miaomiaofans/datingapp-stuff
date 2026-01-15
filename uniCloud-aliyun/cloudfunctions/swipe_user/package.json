@@ -1,0 +1,9 @@
+{
+  "name": "swipe_user",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}
+
+
