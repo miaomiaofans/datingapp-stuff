@@ -1,0 +1,37 @@
+{
+  "bsonType": "object",
+  "required": ["from_uid", "to_uid", "content", "create_date"],
+  "permission": {
+    "read": "auth.uid == doc.from_uid || auth.uid == doc.to_uid",
+    "create": "auth.uid == doc.from_uid",
+    "update": false,
+    "delete": false
+  },
+  "properties": {
+    "_id": {
+      "description": "ID，系统自动生成"
+    },
+    "from_uid": {
+      "bsonType": "string",
+      "description": "发送者ID"
+    },
+    "to_uid": {
+      "bsonType": "string",
+      "description": "接收者ID"
+    },
+    "content": {
+      "bsonType": "string",
+      "description": "消息内容"
+    },
+    "create_date": {
+      "bsonType": "timestamp",
+      "description": "发送时间"
+    },
+    "is_read": {
+      "bsonType": "bool",
+      "description": "是否已读",
+      "defaultValue": false
+    }
+  }
+}
+

@@ -1,0 +1,8 @@
+{
+  "name": "get_msg_list",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}
+
