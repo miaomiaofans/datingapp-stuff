@@ -9,14 +9,15 @@ exports.main = async (event, context) => {
 		return { code: -1, msg: '请先登录' };
 	}
 
-	// 1. 查询 matches 表，找出所有跟我相关的匹配记录
-	// (我是 uid1 或者 我是 uid2)
-	const res = await db.collection('matches').where(
-		dbCmd.or([
-			{ uid1: my_uid },
-			{ uid2: my_uid }
-		])
-	).orderBy('match_time', 'desc').get();
+    console.log('正在查询用户匹配:', my_uid);
+
+	// 1. 查询 matches 表 (schema 定义 users 为数组)
+    // 直接查询数组包含
+	const res = await db.collection('matches').where({
+        users: my_uid
+    }).orderBy('last_time', 'desc').get();
+
+    console.log('查到的匹配记录数:', res.data.length);
 
 	if (res.data.length === 0) {
 		return { code: 0, data: [] };
@@ -25,11 +26,21 @@ exports.main = async (event, context) => {
 	let matches = res.data;
 	let friendUids = [];
 	
-	// 2. 提取出对方的 UID
+    // 2. 提取好友 ID
 	matches.forEach(m => {
-		let fid = (m.uid1 === my_uid) ? m.uid2 : m.uid1;
-		friendUids.push(fid);
+        // users 是一个数组 [uid1, uid2]，找到不等于 my_uid 的那个就是好友
+        if (Array.isArray(m.users)) {
+            let fid = m.users.find(u => u !== my_uid);
+            // 如果两个ID一样（虽然不应该发生），或者找不到，就可能 undefined
+            if(fid) friendUids.push(String(fid).trim());
+        }
 	});
+
+    console.log('对方的好友ID列表:', friendUids);
+
+    if (friendUids.length === 0) {
+        return { code: 0, data: [] };
+    }
 
 	// 3. 批量查询对方的用户信息
 	const userRes = await db.collection('users').where({
@@ -39,14 +50,17 @@ exports.main = async (event, context) => {
 		avatar: true
 	}).get();
 
-	// 4. 将用户信息组装回匹配列表
 	let userMap = {};
 	userRes.data.forEach(u => {
 		userMap[u._id] = u;
 	});
 
+    // 4. 组装结果
 	let result = matches.map(m => {
-		let friendId = (m.uid1 === my_uid) ? m.uid2 : m.uid1;
+        let friendId = '';
+        if (Array.isArray(m.users)) {
+             friendId = m.users.find(u => u !== my_uid);
+        }
 		let friend = userMap[friendId] || {};
 		
 		return {
@@ -54,12 +68,11 @@ exports.main = async (event, context) => {
 			friend_uid: friendId,
 			friend_name: friend.nickname || '未知用户',
 			friend_avatar: friend.avatar || 'https://picsum.photos/200',
-			last_msg: '你们已经匹配成功，快去打招呼吧！', // 暂时写死，后续可扩展真实聊天记录
-			match_time: m.match_time,
-            unread: 0 // 暂时写死
+			last_msg: m.last_msg || '你们已经匹配成功，快去打招呼吧！', 
+			match_time: m.last_time || m.create_date, // 优先用最后互动时间
+            unread: 0 
 		};
 	});
 
 	return { code: 0, data: result };
 };
-

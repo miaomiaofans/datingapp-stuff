@@ -200,7 +200,7 @@
 							// 匹配成功！
 							uni.showModal({
 								title: '🎉 匹配成功！',
-								content: `你和 ${item.name} 互相喜欢了！快去发消息吧！`,
+								content: `你和 ${item.name} 互相喜欢了！`,
 								confirmText: '去聊天',
 								cancelText: '继续逛',
 								success: (modalRes) => {
