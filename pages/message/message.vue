@@ -1,255 +1,146 @@
 <template>
 	<view class="main-no-color">
-		<!-- header -->
-		<nv :config="config"></nv>
-		<van-divider hairline customStyle="width:90%;margin: 0 auto;margin-top:1%;" />
-		<view v-for="(item,index) in message_list" :key="index" style="margin-top: 1%;">
-			<van-swipe-cell  right-width="65" left-width="0">
-				<van-cell-group >
-					<view @click="to_chat_with(item)">
-						<van-row>
-							<van-col span="4">
-								<image style='width: 15vw; height: 15vw; border-radius: 35rpx;padding: 1vw;' :src='item.avatarUrl'>
-								</image>
-							</van-col>
-							<van-col span="20">
-								<van-row>
-									<van-col span="15">
-										<view class="font-yahei" style="padding: 1vw;font-weight: 600;">
-										{{item.userName}}
-									</view>
-									</van-col>
-									<van-col span="5">
-										<view class="font-yahei" style="text-align: end;font-size: x-small;width: 30vw;">
-											{{item.time|DataFilter}}
-										</view>
-									</van-col>
-								</van-row>
-								<van-row>
-									<van-col span="19">
-										<view class="font-yahei" style="padding: 1vw;padding-top: 2vw;font-size: 4vw;color:#9a9292ef">
-										{{item.lastMsg|msgToLongFilter}}
-										</view>
-									</van-col>
-									<van-col span="1">
-										<view style="width: 15vw;text-align: end;">
-											<van-tag round type="danger">{{item.unread}}</van-tag>
-										</view>
-							
-									</van-col>
-								</van-row>
-							</van-col>
-						</van-row>
+		<!-- 简单的顶部标题栏 -->
+		<view style="height: 44px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; position: sticky; top: 0; z-index: 999; box-shadow: 0 1px 5px rgba(0,0,0,0.05);">
+			消息列表
+		</view>
+
+		<view v-if="login_flag">
+			<view v-for="(item,index) in message_list" :key="index" style="margin-top: 1%;">
+				<van-swipe-cell right-width="65" left-width="0">
+					<van-cell-group>
+						<view @click="to_chat_with(item)">
+							<van-row>
+								<van-col span="4">
+									<image style='width: 15vw; height: 15vw; border-radius: 10rpx; margin: 2vw;' mode="aspectFill" :src='item.friend_avatar'>
+									</image>
+								</van-col>
+								<van-col span="20">
+									<van-row>
+										<van-col span="15">
+											<view class="font-yahei" style="padding: 1vw;font-weight: 600; margin-top: 2vw;">
+												{{item.friend_name}}
+											</view>
+										</van-col>
+										<van-col span="5">
+											<view class="font-yahei" style="text-align: end;font-size: x-small;width: 30vw; margin-top: 3vw; color: #999;">
+												{{item.match_time | DataFilter}}
+											</view>
+										</van-col>
+									</van-row>
+									<van-row>
+										<van-col span="19">
+											<view class="font-yahei" style="padding: 1vw; font-size: 3.5vw; color:#9a9292ef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+												{{item.last_msg}}
+											</view>
+										</van-col>
+										<van-col span="1">
+											<view style="width: 15vw;text-align: end;" v-if="item.unread > 0">
+												<van-tag round type="danger">{{item.unread}}</van-tag>
+											</view>
+										</van-col>
+									</van-row>
+								</van-col>
+							</van-row>
+						</view>
+					</van-cell-group>
+					<view slot="right">
+						<van-button @click.stop="del(index)" type="danger" style="height: 100%;">解除</van-button>
 					</view>
-				</van-cell-group>
-				<view slot="right">
-					<van-button @click.stop="del(index)" type="danger">删除</van-button>
-				</view>
-			</van-swipe-cell>
+				</van-swipe-cell>
+			</view>
+
+			<!-- 空状态 -->
+			<view v-if="message_list.length === 0" style="text-align: center; margin-top: 100rpx; color: #999;">
+				<view>📭</view>
+				<view>暂无匹配消息</view>
+				<view style="font-size: 24rpx; margin-top: 10rpx;">去主页多滑滑吧~</view>
+			</view>
+		</view>
+
+		<view v-else style="text-align: center; margin-top: 200rpx;">
+			<view>请先登录查看消息</view>
+			<van-button type="primary" size="small" @click="goLogin" style="margin-top: 20rpx;">去登录</van-button>
 		</view>
 
 	</view>
 </template>
+
 <script>
-	import axios from "../../common/util/axios.js";
-	import config from "../../common/config.js";
-	import '../../static/css/public/style.css';
-	import '../../static/css/icon/iconfont.css';
-	let p;
 	export default {
 		data() {
 			return {
-				show: false,
-				config: {
-					title: '消息',
-					bgColor: '#ffffff',
-					color: '#000000',
-					hideback: true,
-					message: '',
-				},
-				self_headIcon: '',
-				self_openid: '',
-				message_list: [{
-						avatarUrl: 'https://img.yzcdn.cn/vant/cat.jpeg',
-						userName: "廓-KUO",
-						lastMsg: "你好，可以认识一下吗你好啊吗啊吗",
-						unread: '99+',
-						time: 1638780938657,
-					},
-					{
-						avatarUrl: 'https://img.yzcdn.cn/vant/cat.jpeg',
-						userName: "小仙女",
-						lastMsg: "床前明月光，疑似地上霜，举头",
-						unread: '3',
-						time: 1638780938657,
-					}
-				],
-				wbs: '', //websocket对象
-			}
-		},
-		methods: {
-			//删除聊天对象
-			del(index){
-				console.log(index);
-			},
-			//跳转到聊天界面
-			to_chat_with(e) {
-				let targetUser = e.userName;
-				//需要openid建立websocket
-				let targetOpenId = 'oLnAw6e6PaF4UiGvZyrJuArkmxqg';
-				let that = this;
-				this.wbs.close();
-				wx.navigateTo({
-					url: 'chat?chatWith=' + targetUser + "&openid=" + targetOpenId + "&selfHead=" + that
-						.self_headIcon,
-				})
-			},
-			//websocket长链接
-			websocketInit() {
-				let that = this;
-				let socketUrl = config.websocket_address + this.self_openid;
-				socketUrl = socketUrl.replace("https", "ws").replace("http", "ws");
-				//连接websocket
-				this.wbs = wx.connectSocket({
-					url: socketUrl,
-					success: (res) => {
-						console.log("连接成功");
-					},
-					fail: (error) => {
-						console.log("连接失败" + errror);
-					}
-				});
-				//有信息时触发
-				this.wbs.onMessage(function(res) {
-					that.socketMsgParse(res.data);
-				})
-			},
-			//websocket消息
-			async socketMsgParse(data) {
-				let jsonData = JSON.parse(data);
-				//unix格式的时间戳需要乘1000
-				let date = jsonData.time;
-				let flag = true;
-				//异步需要await一下。
-				//消息列表是否含有该好友发的信息不应该，只从前端判断
-				for(let i=0;i<this.message_list.length;i++){
-					if (this.message_list[i].userName == jsonData.from) {
-						this.message_list[i].lastMsg = jsonData.msg;
-						this.message_list[i].time = date;
-						//如果已经是99+了,不用修改，
-						if(this.message_list[i].unread!='99+'){
-							let unread_count = Number(this.message_list[i].unread) + 1;
-							//未读消息超过100，显示99+；
-							if(unread_count>=100){
-								this.message_list[i].unread ="99+";
-							}else{
-								this.message_list[i].unread = unread_count;
-							}
-						}
-						flag = false;
-						break;
-					}
-					
-				}
-
-				//如果消息列表没有，则
-				if (flag) {
-					this.message_list.unshift({
-						userName: jsonData.from,
-						unread: 1,
-						lastMsg: jsonData.msg,
-						avatarUrl: jsonData.head,
-						time: date
-					});
-				}
-
-			},
-			// 判断时间为今天
-			judgeTime(data){
-			    var date = data.toString();
-			    var year = data.getFullYear();
-			    var month = data.getMonth() + 1;
-			    var day = data.getDate();
-			    var d1 = new Date(year + '/' + month + '/' + day);
-			    var dd = new Date();
-			    var y = dd.getFullYear();
-			    var m = dd.getMonth() + 1;
-			    var d = dd.getDate();
-			    var d2 = new Date(y + '/' + m + '/' + d);
-			    var iday = parseInt(d2 - d1) / 1000 / 60 / 60 / 24;
-			    return iday;
-			  },
-
-		},
-		filters:{
-			//消息信息太长的过滤
-			msgToLongFilter(val){
-				if(val.length>15){
-					return val.substring(0,13)+'……';
-				}else{
-					return val;
-				}
-			},
-			//时间过滤器
-			DataFilter(val){
-				let date = new Date(val);
-				let Y = date.getFullYear();
-				let M = date.getMonth() + 1;
-				let D = date.getDate();
-				let h = date.getHours();
-				let m = date.getMinutes();
-				let s = date.getSeconds();
-				let num = p.judgeTime(date);
-				if(num==0){
-					return h+":"+m;
-				}else if(num==1){
-					return "昨天";
-				}else{
-					return Y+"年"+M+"月"+D+"日";
-				}
+				login_flag: false,
+				myUid: '',
+				message_list: []
 			}
 		},
 		onShow() {
-			if (this.self_openid != "") {
-				if (this.wbs == null || this.wbs == "") {
-					this.websocketInit();
-				}
-			} else {
-				let that = this;
-				uni.getStorage({
-					key: 'userInfo',
-					success: function(res) {
-						let userInfo = res.data;
-						if (userInfo != "" && userInfo != null) {
-							that.login_flag = true;
-							that.nickName = userInfo.nickName;
-							that.self_headIcon = userInfo.head;
-							that.self_openid = userInfo.openid;
-							that.websocketInit();
-						}
-					}
-				})
+			this.checkLogin();
+		},
+		onPullDownRefresh() {
+			this.loadData();
+		},
+		filters: {
+			DataFilter(val) {
+				if(!val) return '';
+				let date = new Date(val);
+				let M = date.getMonth() + 1;
+				let D = date.getDate();
+				return M + "月" + D + "日";
 			}
 		},
-		beforeCreate() {
-			p=this;
+		methods: {
+			checkLogin() {
+				const userInfo = uni.getStorageSync('userInfo');
+				if (userInfo && userInfo._id) {
+					this.login_flag = true;
+					this.myUid = userInfo._id;
+					this.loadData();
+				} else {
+					this.login_flag = false;
+					this.message_list = [];
+				}
+			},
+			async loadData() {
+				uni.showLoading({ title: '加载中...' });
+				try {
+					const res = await uniCloud.callFunction({
+						name: 'get_match_list',
+						data: { my_uid: this.myUid }
+					});
+					
+					uni.stopPullDownRefresh();
+					uni.hideLoading();
+					
+					if (res.result.code === 0) {
+						this.message_list = res.result.data;
+					}
+				} catch (e) {
+					console.error(e);
+					uni.stopPullDownRefresh();
+					uni.hideLoading();
+				}
+			},
+			to_chat_with(item) {
+				uni.navigateTo({
+					url: `/pages/message/chat?friendUid=${item.friend_uid}&friendName=${item.friend_name}&friendAvatar=${item.friend_avatar}`
+				});
+			},
+			del(index) {
+				// 暂时只做前端删除效果，后续可加解除匹配接口
+				this.message_list.splice(index, 1);
+				uni.showToast({ title: '已删除', icon: 'none' });
+			},
+			goLogin() {
+				uni.switchTab({ url: '/pages/mine/mine' });
+			}
 		}
 	}
 </script>
+
 <style>
-	.head-img {
-		width: 20%;
-		height: 100%;
-	}
-
-	.head-img-border {
-		border-style: solid;
-		border-color: #F0F0F0;
-		border-width: 2px;
-		margin-top: 40rpx;
-	}
-
-	.my-cell-group {
-		height: 10%;
+	.font-yahei {
+		font-family: "Microsoft YaHei";
 	}
 </style>

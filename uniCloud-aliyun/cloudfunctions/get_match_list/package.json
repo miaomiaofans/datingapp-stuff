@@ -1,0 +1,8 @@
+{
+  "name": "get_match_list",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-jql": {}
+  }
+}
+
