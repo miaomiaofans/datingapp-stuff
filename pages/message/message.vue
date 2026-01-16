@@ -1,8 +1,10 @@
 <template>
 	<view class="main-no-color">
-		<!-- 简单的顶部标题栏 -->
-		<view style="height: 44px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; position: sticky; top: 0; z-index: 999; box-shadow: 0 1px 5px rgba(0,0,0,0.05);">
-			消息列表
+		<!-- 简单的顶部标题栏 (适配刘海屏) -->
+		<view :style="{ paddingTop: statusBarHeight + 'px', background: '#fff', position: 'sticky', top: 0, zIndex: 999, boxShadow: '0 1px 5px rgba(0,0,0,0.05)' }">
+			<view style="height: 44px; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+				消息列表
+			</view>
 		</view>
 
 		<view v-if="login_flag">
@@ -72,8 +74,13 @@
 			return {
 				login_flag: false,
 				myUid: '',
-				message_list: []
+				message_list: [],
+				statusBarHeight: 20
 			}
+		},
+		onLoad() {
+			const sys = uni.getSystemInfoSync();
+			this.statusBarHeight = sys.statusBarHeight;
 		},
 		onShow() {
 			this.checkLogin();

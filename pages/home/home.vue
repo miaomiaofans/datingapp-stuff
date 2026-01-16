@@ -1,9 +1,11 @@
 <template>
 	<view class="main-no-color" style="background-color: #f5f5f5; min-height: 100vh;">
 		
-		<!-- 简单的顶部标题栏 -->
-		<view style="height: 44px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; position: sticky; top: 0; z-index: 999; box-shadow: 0 1px 5px rgba(0,0,0,0.05);">
-			每日缘分
+		<!-- 简单的顶部标题栏 (适配刘海屏) -->
+		<view :style="{ paddingTop: statusBarHeight + 'px', background: '#fff', position: 'sticky', top: 0, zIndex: 999, boxShadow: '0 1px 5px rgba(0,0,0,0.05)' }">
+			<view style="height: 44px; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+				每日缘分
+			</view>
 		</view>
 
 		<view class='content' style="padding: 10rpx;">
@@ -94,8 +96,13 @@
 				leftList: [],
 				rightList: [],
 				loading: false,
-				myUid: ''
+				myUid: '',
+				statusBarHeight: 20
 			}
+		},
+		onLoad() {
+			const sys = uni.getSystemInfoSync();
+			this.statusBarHeight = sys.statusBarHeight;
 		},
 		onShow() {
 			// 每次显示页面时，尝试获取用户信息
