@@ -98,6 +98,9 @@
 						// 处理相册：如果没有相册，数组为空
 						this.photoList = this.userInfo.photos || [];
 						
+						// 记录访问
+						this.recordVisit();
+						
 						// 处理城市显示（去掉省份）
 						if (this.userInfo.city && this.userInfo.city.includes('-')) {
 							this.userInfo.city = this.userInfo.city.split('-').pop();
@@ -127,6 +130,20 @@
 			
 			goChat() {
 				uni.showToast({ title: '聊天功能开发中', icon: 'none' });
+			},
+			
+			async recordVisit() {
+				const userInfo = uni.getStorageSync('userInfo');
+				if (!userInfo || !userInfo._id || userInfo._id === this.uid) return;
+				
+				try {
+					await uniCloud.callFunction({
+						name: 'record_visit',
+						data: { from_uid: userInfo._id, to_uid: this.uid }
+					});
+				} catch (e) {
+					console.error('Record visit failed', e);
+				}
 			}
 		}
 	}
